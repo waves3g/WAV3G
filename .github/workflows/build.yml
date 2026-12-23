@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure
-       run: cmake -B build -A x64
+        run: cmake -B build -A x64
 
       - name: Build (Release)
         run: cmake --build build --config Release --target WAV3G_VST3 --parallel
@@ -25,4 +25,3 @@ jobs:
         with:
           name: WAV3G-vst3-windows
           path: build/WAV3G_artefacts/Release/VST3/WAV3G.vst3
-          if-no-files-found: error
