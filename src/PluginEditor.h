@@ -42,6 +42,7 @@ public:
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
     void mouseExit  (const juce::MouseEvent&) override { hover = false; repaint(); }
+    juce::Rectangle<float> ring;     // exact circle around the badge, in this component's coordinates
 private:
     bool hover = false;
 };
@@ -55,9 +56,11 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void parentHierarchyChanged() override;
 
 private:
     void timerCallback() override;
+    void forceSoftwareRenderer();
     w3g::Lang lang() const;
     void applyLanguage();
     void paintWaveform (juce::Graphics&, juce::Rectangle<float>);
@@ -71,9 +74,7 @@ private:
 
     juce::Image imgBg, imgCap, imgListenOff, imgListenOn, imgBypassOff, imgBypassOn;      // originals
     juce::Image cBg, cCap, cListenOff, cListenOn, cBypassOff, cBypassOn;                  // pre-scaled to the screen pixels
-    float capValue = 50.0f, capVel = 0.0f;   // animated cap position (value units)
-    bool capWasMoving = false;
-    unsigned frameTick = 0;
+    bool capWasActive = false;
     float cachePs = 0.0f;
     int cacheW = 0;
     juce::ComponentBoundsConstrainer constrainer;

@@ -14,7 +14,7 @@ namespace art
     constexpr float faderX = 1299.0f, faderY100 = 234.0f, faderY0 = 795.0f;           // slot centre; cap centre at 100 / at 0 (cap stays fully inside the slot)
     constexpr float capW = 63.0f, capH = 128.0f;   // small enough to stay inside the slot at 0 and 100
     const juce::Rectangle<float> readout  { 1243.0f, 899.0f, 114.0f, 88.0f };
-    const juce::Point<float>     helpSens { 1443.0f, 107.0f };
+    const juce::Point<float>     helpSens { 1444.0f, 107.0f };
     constexpr float helpD = 52.0f;
 }
 
@@ -60,8 +60,8 @@ juce::Rectangle<int> WAV3GLookAndFeel::getTooltipBounds (const juce::String& t, 
 void HelpIcon::paint (juce::Graphics& g)
 {
     if (! hover) return;
-    g.setColour (juce::Colour (0xfff5b82e).withAlpha (0.9f));
-    g.drawEllipse (getLocalBounds().toFloat().reduced (1.5f), 2.0f);
+    g.setColour (juce::Colour (0xfff5b82e));
+    g.drawEllipse (ring, 2.0f);
 }
 
 // ======================================================================= editor
@@ -109,8 +109,9 @@ WAV3GEditor::WAV3GEditor (WAV3GProcessor& p) : juce::AudioProcessorEditor (&p), 
 
     resized();
     applyLanguage();
-    capValue = (float) sens.getValue();
-    startTimerHz (60);
+    sens.onDragStart = [this] { sens.setMouseCursor (juce::MouseCursor::NoCursor); sens.updateMouseCursor(); repaint(); };
+    sens.onDragEnd   = [this] { sens.setMouseCursor (juce::MouseCursor::NormalCursor); sens.updateMouseCursor(); repaint(); };
+    startTimerHz (30);
 }
 
 WAV3GEditor::~WAV3GEditor()
@@ -131,21 +132,24 @@ void WAV3GEditor::applyLanguage()
     repaint();
 }
 
+void WAV3GEditor::forceSoftwareRenderer()
+{
+    // JUCE 8's Direct2D renderer drops sprites on partial repaints inside some hosts; the plain software renderer is rock solid
+    if (auto* peer = getPeer())
+        if (peer->getCurrentRenderingEngine() != 0)
+            peer->setCurrentRenderingEngine (0);
+}
+
+void WAV3GEditor::parentHierarchyChanged() { forceSoftwareRenderer(); }
+
 void WAV3GEditor::timerCallback()
 {
     if (lang() != shownLang) applyLanguage();
 
-    // the cap has "weight": it follows the value like a spring with a little damping and a tiny overshoot
-    const float target = (float) sens.getValue();
-    const float k = 0.16f, damping = 0.80f;
-    capVel = (capVel + (target - capValue) * k) * damping;
-    capValue += capVel;
-    const bool moving = std::abs (target - capValue) > 0.02f || std::abs (capVel) > 0.02f;
-    if (! moving) { capValue = target; capVel = 0.0f; }
-    if (moving || capWasMoving) repaint (faderRect.expanded (4, 70));
-    capWasMoving = moving;
-
-    if ((++frameTick & 1) == 0) repaint (screenRect);
+    forceSoftwareRenderer();
+    const bool capActive = sens.isMouseOverOrDragging();
+    if (capActive != capWasActive) { capWasActive = capActive; repaint(); }
+    repaint (screenRect);
 }
 
 void WAV3GEditor::resized()
@@ -156,11 +160,17 @@ void WAV3GEditor::resized()
     bypassButton.setBounds (frameRect (art::bypass.getX(), art::bypass.getY(), art::bypass.getWidth(), art::bypass.getHeight()));
     readoutRect = frameRect (art::readout.getX(), art::readout.getY(), art::readout.getWidth(), art::readout.getHeight());
 
-    // help hit areas: artwork badge for SENSITIVITY, sprite badge on each button
-    auto hb = [this] (juce::Component& c, float cx, float cy, float d) { c.setBounds (frameRect (cx - d * 0.5f, cy - d * 0.5f, d, d)); };
+    // help hit areas: the "?" badge of the artwork (SENSITIVITY) and the badge of each button sprite
+    auto hb = [this] (HelpIcon& c, float cx, float cy, float diameter)
+    {
+        const float d = diameter * scale, x = cx * scale, y = cy * scale;
+        const auto outer = juce::Rectangle<float> (d + 8.0f, d + 8.0f).withCentre ({ x, y }).getSmallestIntegerContainer();
+        c.setBounds (outer);
+        c.ring = juce::Rectangle<float> (d, d).withCentre ({ x - (float) outer.getX(), y - (float) outer.getY() });
+    };
     hb (helpSens, art::helpSens.x, art::helpSens.y, art::helpD);
-    hb (helpListen, art::listen.getX() + art::listen.getWidth() * 0.883f, art::listen.getCentreY() - art::listen.getHeight() * 0.03f, 44.0f);
-    hb (helpBypass, art::bypass.getX() + art::bypass.getWidth() * 0.880f, art::bypass.getCentreY() - art::bypass.getHeight() * 0.03f, 44.0f);
+    hb (helpListen, art::listen.getX() + art::listen.getWidth() * 0.8795f, art::listen.getY() + art::listen.getHeight() * 0.4605f, 46.0f);
+    hb (helpBypass, art::bypass.getX() + art::bypass.getWidth() * 0.8765f, art::bypass.getY() + art::bypass.getHeight() * 0.4605f, 46.0f);
 
     // fader: the bounds are chosen so that value 100 lands exactly on the "100" tick and 0 on the "0" tick,
     // whatever inset JUCE applies at the ends (measured, not assumed)
@@ -309,8 +319,16 @@ void WAV3GEditor::paint (juce::Graphics& g)
     paintButton (g, bypassButton, cBypassOff, cBypassOn);
 
     // fader cap on top of the slot, centred on the tick of the current value
-    const float cy = (float) sens.getY() + (float) sens.getPositionOfValue ((double) juce::jlimit (0.0f, 100.0f, capValue));
+    const float cy = (float) sens.getY() + (float) sens.getPositionOfValue (sens.getValue());
     const float cw = art::capW * scale, chh = art::capH * scale;
     const int cx0 = juce::roundToInt ((float) sens.getBounds().getCentreX() - cw * 0.5f), cy0 = juce::roundToInt (cy - chh * 0.5f);
     g.drawImage (cCap, cx0, cy0, juce::roundToInt (cw), juce::roundToInt (chh), 0, 0, cCap.getWidth(), cCap.getHeight());
+    if (sens.isMouseOverOrDragging())      // outline + centre line, like the cap of the NS1
+    {
+        const auto capR = juce::Rectangle<float> ((float) cx0, (float) cy0, cw, chh).reduced (0.5f);
+        g.setColour (juce::Colour (0xfff5b82e));
+        g.drawRoundedRectangle (capR, 2.0f * scale, juce::jmax (1.5f, 2.2f * scale));
+        g.setColour (juce::Colour (0xffff8a1e));
+        g.drawLine (capR.getX() + 1.0f, capR.getCentreY(), capR.getRight() - 1.0f, capR.getCentreY(), juce::jmax (1.2f, 1.6f * scale));
+    }
 }
