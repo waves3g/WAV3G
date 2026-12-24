@@ -63,15 +63,23 @@ private:
     void paintWaveform (juce::Graphics&, juce::Rectangle<float>);
     void paintReadout (juce::Graphics&, juce::Rectangle<float>);
     void paintButton (juce::Graphics&, const juce::TextButton&, const juce::Image& off, const juce::Image& on);
+    void rebuildCache (float physicalScale);
     juce::Rectangle<int> frameRect (float x, float y, float w, float h) const;   // artwork pixels -> editor pixels
 
     WAV3GProcessor& proc;
     WAV3GLookAndFeel laf;
 
-    juce::Image imgBg, imgCap, imgListenOff, imgListenOn, imgBypassOff, imgBypassOn;
+    juce::Image imgBg, imgCap, imgListenOff, imgListenOn, imgBypassOff, imgBypassOn;      // originals
+    juce::Image cBg, cCap, cListenOff, cListenOn, cBypassOff, cBypassOn;                  // pre-scaled to the screen pixels
+    float capValue = 50.0f, capVel = 0.0f;   // animated cap position (value units)
+    bool capWasMoving = false;
+    unsigned frameTick = 0;
+    float cachePs = 0.0f;
+    int cacheW = 0;
+    juce::ComponentBoundsConstrainer constrainer;
 
     juce::Slider sens;
-    juce::TextButton listenButton, bypassButton, langButton;
+    juce::TextButton listenButton, bypassButton;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sensAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> listenAtt, bypassAtt;
     HelpIcon helpSens, helpListen, helpBypass;

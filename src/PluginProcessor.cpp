@@ -16,11 +16,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout WAV3GProcessor::createLayout
     p.push_back (std::make_unique<juce::AudioParameterBool> (ParameterID { "listen", 1 }, "Listen (clicks only)", false));
     p.push_back (std::make_unique<juce::AudioParameterBool> (ParameterID { "bypass", 1 }, "Bypass", false));
 
-    p.push_back (std::make_unique<juce::AudioParameterChoice> (
-        ParameterID { "language", 1 }, "Language",
-        juce::StringArray { "English", juce::String::fromUTF8 (u8"Русский") }, 0,
-        juce::AudioParameterChoiceAttributes().withAutomatable (false)));
-
     return { p.begin(), p.end() };
 }
 

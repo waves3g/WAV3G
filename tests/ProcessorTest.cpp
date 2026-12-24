@@ -134,11 +134,10 @@ int main (int argc, char** argv)
     // ---- 5. state save / restore
     {
         WAV3GProcessor a, b;
-        setParam (a, "sensitivity", 73.0f); setParam (a, "language", 1.0f);
+        setParam (a, "sensitivity", 73.0f);
         juce::MemoryBlock mb; a.getStateInformation (mb);
         b.setStateInformation (mb.getData(), (int) mb.getSize());
         CHECK (std::abs (b.apvts.getRawParameterValue ("sensitivity")->load() - 73.0f) < 0.2f, "state restores sensitivity");
-        CHECK (b.apvts.getRawParameterValue ("language")->load() > 0.5f, "state restores language");
     }
     // ---- 6. optional: screenshots of the editor (argv[3] = output prefix)
     if (argc > 3)
@@ -146,7 +145,6 @@ int main (int argc, char** argv)
         for (int lang = 0; lang < 2; ++lang)
         {
             WAV3GProcessor p;
-            setParam (p, "language", (float) lang);
             setParam (p, "sensitivity", 62.0f);
             setParam (p, "listen", lang == 1 ? 1.0f : 0.0f);
             p.setPlayConfigDetails (in.getNumChannels(), in.getNumChannels(), sr, 512);
@@ -156,6 +154,24 @@ int main (int argc, char** argv)
             ed->setVisible (true);
             auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.5f);
             juce::File out (juce::String (argv[3]) + (lang == 0 ? "_en.png" : "_ru.png"));
+            out.deleteFile();
+            juce::FileOutputStream fos (out);
+            juce::PNGImageFormat png;
+            png.writeImageToStream (img, fos);
+        }
+    }
+    if (argc > 3)   // fader end positions
+    {
+        for (float v : { 0.0f, 100.0f })
+        {
+            WAV3GProcessor p;
+            setParam (p, "sensitivity", v);
+            p.setPlayConfigDetails (2, 2, 48000.0, 512);
+            p.prepareToPlay (48000.0, 512);
+            std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+            ed->setVisible (true);
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.5f);
+            juce::File out (juce::String (argv[3]) + "_v" + juce::String ((int) v) + ".png");
             out.deleteFile();
             juce::FileOutputStream fos (out);
             juce::PNGImageFormat png;
