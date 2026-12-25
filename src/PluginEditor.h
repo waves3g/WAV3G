@@ -35,16 +35,74 @@ public:
     int thumbRadius = 40;
 };
 
-// invisible hit area over the "?" badge of the artwork: shows a tooltip, faint ring on hover
+// invisible hit area over a "?" badge: shows a tooltip, exact ring on hover
 class HelpIcon : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
     void mouseExit  (const juce::MouseEvent&) override { hover = false; repaint(); }
+    void forceHover (bool b) { hover = b; repaint(); }
     juce::Rectangle<float> ring;     // exact circle around the badge, in this component's coordinates
 private:
     bool hover = false;
+};
+
+// a pre-scaled picture inside its own component: JUCE repaints each one independently of the others
+class SpriteView : public juce::Component
+{
+public:
+    void setSource (const juce::Image& i) { src = i; scaled = {}; }
+    void resized() override { scaled = {}; }
+    void paint (juce::Graphics&) override;
+protected:
+    const juce::Image& pixels();
+    juce::Image src, scaled;
+};
+
+class CapView : public SpriteView          // the fader cap; never takes mouse events
+{
+public:
+    CapView() { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics&) override;
+    bool hot = false;
+};
+
+class SpriteButton : public juce::Button   // LISTEN / BYPASS: toggle with an "off" and an "on" picture
+{
+public:
+    SpriteButton() : juce::Button ({}) { setClickingTogglesState (true); }
+    void setSources (const juce::Image& offImage, const juce::Image& onImage) { off = offImage; on = onImage; sOff = sOn = {}; }
+    void resized() override { sOff = sOn = {}; }
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+private:
+    juce::Image off, on, sOff, sOn;
+};
+
+// the slider takes mouse events only on the cap itself; everywhere else on the scale it does nothing
+class FaderSlider : public juce::Slider
+{
+public:
+    bool hitTest (int x, int y) override { return cap.contains (x, y); }
+    juce::Rectangle<int> cap;
+};
+
+class ScreenView : public juce::Component  // live waveform
+{
+public:
+    explicit ScreenView (WAV3GProcessor& p) : proc (p) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics&) override;
+private:
+    WAV3GProcessor& proc;
+    float displayPeak = 0.25f;
+};
+
+class ReadoutView : public juce::Component // 7-segment value display
+{
+public:
+    ReadoutView() { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics&) override;
+    double value = 50.0;
 };
 
 // ---------------------------------------------------------------------------------------
@@ -57,38 +115,36 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void parentHierarchyChanged() override;
+    void debugForceHover (bool on) { helpSens.forceHover (on); helpListen.forceHover (on); helpBypass.forceHover (on); }
 
 private:
     void timerCallback() override;
     void forceSoftwareRenderer();
-    w3g::Lang lang() const;
     void applyLanguage();
-    void paintWaveform (juce::Graphics&, juce::Rectangle<float>);
-    void paintReadout (juce::Graphics&, juce::Rectangle<float>);
-    void paintButton (juce::Graphics&, const juce::TextButton&, const juce::Image& off, const juce::Image& on);
-    void rebuildCache (float physicalScale);
+    void placeCap();
     juce::Rectangle<int> frameRect (float x, float y, float w, float h) const;   // artwork pixels -> editor pixels
 
     WAV3GProcessor& proc;
     WAV3GLookAndFeel laf;
 
-    juce::Image imgBg, imgCap, imgListenOff, imgListenOn, imgBypassOff, imgBypassOn;      // originals
-    juce::Image cBg, cCap, cListenOff, cListenOn, cBypassOff, cBypassOn;                  // pre-scaled to the screen pixels
-    bool capWasActive = false;
-    float cachePs = 0.0f;
-    int cacheW = 0;
+    juce::Image imgBg, scaledBg;
+    int scaledBgW = 0;
     juce::ComponentBoundsConstrainer constrainer;
 
-    juce::Slider sens;
-    juce::TextButton listenButton, bypassButton;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sensAtt;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> listenAtt, bypassAtt;
+    ScreenView screen;
+    ReadoutView readout;
+    SpriteButton listenButton, bypassButton;
+    FaderSlider sens;
+    CapView capView;
     HelpIcon helpSens, helpListen, helpBypass;
 
-    juce::Rectangle<int> screenRect, readoutRect, faderRect, capSize;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sensAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> listenAtt, bypassAtt;
+
     float scale = 1.0f;
-    float displayPeak = 0.25f;
-    w3g::Lang shownLang = w3g::Lang::English;
+    float capCx = 0.0f;                // centre x of the cap, editor pixels
+    int capW = 0, capH = 0;
+    bool capWasActive = false;
 
     juce::TooltipWindow tooltipWindow { this, 350 };   // keep last: parent must be constructed
 

@@ -178,6 +178,23 @@ int main (int argc, char** argv)
             png.writeImageToStream (img, fos);
         }
     }
+    if (argc > 3)   // rings of the "?" badges on hover
+    {
+        WAV3GProcessor p;
+        setParam (p, "sensitivity", 40.0f);
+        p.setPlayConfigDetails (2, 2, 48000.0, 512);
+        p.prepareToPlay (48000.0, 512);
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        ed->setVisible (true);
+        ed->setSize (1000, (int) (1000.0 * 1037.0 / 1596.0));
+        static_cast<WAV3GEditor*> (ed.get())->debugForceHover (true);
+        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+        juce::File out (juce::String (argv[3]) + "_rings.png");
+        out.deleteFile();
+        juce::FileOutputStream fos (out);
+        juce::PNGImageFormat png;
+        png.writeImageToStream (img, fos);
+    }
     if (argc > 3)   // tooltip look
     {
         WAV3GLookAndFeel laf;
