@@ -3,6 +3,7 @@
 #include <atomic>
 #include <memory>
 #include "Wav3gEngine.h"
+#include "Presets.h"
 
 class WAV3GProcessor : public juce::AudioProcessor
 {
@@ -35,6 +36,11 @@ public:
     void setStateInformation (const void*, int) override;
 
     juce::AudioProcessorValueTreeState apvts;
+
+    // ---- presets: the name of the current preset is saved with the project
+    juce::String getPresetName() const;
+    void setPresetName (const juce::String&);
+    void loadPreset (const w3g::Preset&);
 
     // ---- live waveform feed for the editor (written by the audio thread, read by the GUI)
     static constexpr int kWaveBins = 512;

@@ -657,7 +657,7 @@ void Engine::analyseBlock()
         {
             const double v = inq[c].front(), o = origq[c].front();
             inq[c].pop_front(); origq[c].pop_front();
-            outq[c].push_back ((float) (listen ? (o - v) : v));
+            outq[c].push_back ((float) (listen ? std::tanh (kListenGain * (o - v)) : v));
             hist[c][(size_t) i] = v;                      // temporary: collect the B new samples in the first B slots
         }
         // history = last L samples of (old history + new B samples)

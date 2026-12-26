@@ -70,6 +70,7 @@ private:
     int segL = 66;                     // local sigma segment length
     double sens = 5.0, freq = 0.0, widen = 0.0;
     bool listen = false;
+    static constexpr double kListenGain = 4.0;   // +12 dB in LISTEN so the short removed clicks are audible, soft-limited
     bool autoWiden = false;
     std::vector<std::pair<long long,long long>> events;
     uint64_t repaired = 0;

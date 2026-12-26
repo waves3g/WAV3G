@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
-project(WAV3G VERSION 1.0.0 LANGUAGES C CXX)
+project(WAV3G VERSION 1.0.8 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,6 +36,10 @@ juce_add_plugin(WAV3G
 
 juce_add_binary_data(WAV3GAssets SOURCES
     assets/logo.png
+    assets/fonts/Montserrat-Regular.ttf
+    assets/fonts/Montserrat-Medium.ttf
+    assets/fonts/Montserrat-SemiBold.ttf
+    assets/fonts/Montserrat-Bold.ttf
     assets/skin/background.png
     assets/skin/fader_cap.png
     assets/skin/btn_listen_off.png
@@ -54,7 +58,8 @@ target_compile_definitions(WAV3G PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
-    JUCE_DISPLAY_SPLASH_SCREEN=0)
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    W3G_VERSION="${PROJECT_VERSION}")
 
 if(MSVC)
     target_compile_options(WAV3G PRIVATE /utf-8)
@@ -75,6 +80,6 @@ if(WAV3G_BUILD_TESTS)
     juce_add_console_app(WAV3GTest PRODUCT_NAME "WAV3GTest")
     target_sources(WAV3GTest PRIVATE tests/ProcessorTest.cpp src/PluginProcessor.cpp src/PluginEditor.cpp engine/Wav3gEngine.cpp)
     target_include_directories(WAV3GTest PRIVATE engine src)
-    target_compile_definitions(WAV3GTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0)
+    target_compile_definitions(WAV3GTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=0 W3G_VERSION="${PROJECT_VERSION}")
     target_link_libraries(WAV3GTest PRIVATE WAV3GAssets juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()

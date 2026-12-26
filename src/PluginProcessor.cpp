@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Strings.h"
+#include <BinaryData.h>
 
 using juce::ParameterID;
 
@@ -152,6 +153,25 @@ void WAV3GProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
     }
     repairedCount.store (engine.repairCounter());
+}
+
+juce::String WAV3GProcessor::getPresetName() const
+{
+    const auto n = apvts.state.getProperty ("preset").toString();
+    return n.isEmpty() ? juce::String ("Default") : n;
+}
+
+void WAV3GProcessor::setPresetName (const juce::String& n) { apvts.state.setProperty ("preset", n, nullptr); }
+
+void WAV3GProcessor::loadPreset (const w3g::Preset& p)
+{
+    if (auto* par = apvts.getParameter ("sensitivity"))
+    {
+        par->beginChangeGesture();
+        par->setValueNotifyingHost (par->convertTo0to1 ((float) p.sensitivity));
+        par->endChangeGesture();
+    }
+    setPresetName (p.name);
 }
 
 juce::AudioProcessorEditor* WAV3GProcessor::createEditor() { return new WAV3GEditor (*this); }
